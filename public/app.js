@@ -8,6 +8,17 @@ const leaveButton = document.querySelector("#leave");
 const colors = ["gold", "violet", "jade", "coral", "blue"];
 const seats = ["✦", "☾", "✚", "✷", "◆"];
 const storageKey = "miccia-session-v1";
+const tablePositions = {
+  2: ["north"],
+  3: ["northwest", "northeast"],
+  4: ["west", "north", "east"],
+  5: ["west", "northwest", "northeast", "east"],
+};
+const tableAngles = { north: 180, northwest: 163, northeast: -163, west: 90, east: -90 };
+const tableMotion = window.MicciaTableMotion?.create(main, {
+  back: () => cardBack(),
+  face: (kind, variant) => cardFace(kind, null, null, false, variant),
+});
 
 let code = sessionCodeFromUrl();
 let mode = code ? "join" : "create";
@@ -96,7 +107,7 @@ function cardFace(kind, action, value, pressed = false, variant) {
 
 function cardBack(index) {
   if (index === undefined) {
-    return '<div class="playing-card back" aria-hidden="true"><span class="card-mark">✷</span></div>';
+    return '<span class="playing-card back" aria-hidden="true"><span class="card-mark">✷</span></span>';
   }
   return `<button class="playing-card back" type="button" data-action="steal" data-value="${index}" aria-label="Ruba la carta coperta ${index + 1}">
     <span class="card-mark" aria-hidden="true">✷</span>
@@ -170,14 +181,52 @@ function waitingRoom() {
   </div>`;
 }
 
-function roster(game) {
-  return `<ul class="roster" aria-label="Giocatori">
-    ${game.players.map((member, seat) => `<li class="${!member.alive ? "out" : seat === game.seat && game.phase !== "won" ? "current" : ""}">
-      ${avatar(seat)}<div><b>${html(member.name)}${seat === state.self ? " · Tu" : ""}</b><small>${member.alive
-        ? amount(member.count, "carta", "carte") + (seat === game.seat && game.phase !== "won" ? " · Di turno" : "")
-        : "Eliminato"}</small></div>
-    </li>`).join("")}
-  </ul>`;
+function seatBadge(game, seat) {
+  const member = game.players[seat];
+  const own = seat === state.self;
+  const current = seat === game.seat && game.phase !== "won";
+  const count = own ? amount(member.count, "carta", "carte") : amount(member.count, "carta coperta", "carte coperte");
+  return `<div class="table-seat-badge" data-seat-badge ${current ? 'aria-current="true"' : ""}>
+    ${avatar(seat)}<div><strong>${own ? "La tua mano" : html(member.name)}</strong>
+      <small>${member.alive ? count : "Eliminato"}${current ? '<span class="sr-only"> · Di turno</span>' : ""}</small>
+    </div>
+  </div>`;
+}
+
+function otherSeats(game) {
+  const count = game.players.length;
+  const seatsAt = Object.fromEntries(tablePositions[count].map((position, index) => {
+    const seat = (state.self + index + 1) % count;
+    const visibleCards = Math.min(game.players[seat].count, 8);
+    const fan = Array.from({ length: visibleCards }, (_, card) => {
+      const step = card - (visibleCards - 1) / 2;
+      return `<span class="table-mini-back" style="--fan-offset:${Math.abs(step) * 1.4}px;--fan-card-angle:${step * 7}deg"><span>✷</span></span>`;
+    }).join("");
+    const classes = game.players[seat].alive ? "table-seat" : "table-seat eliminated";
+    return [position, `<div class="${classes}" data-table-seat="${seat}" data-position="${position}" data-angle="${tableAngles[position]}">
+      ${seatBadge(game, seat)}
+      <div class="table-fan" data-seat-anchor aria-hidden="true" style="--fan-facing:${tableAngles[position]}deg"><div class="table-fan-spread">${fan}</div></div>
+    </div>`];
+  }));
+  return `<div class="table-north">${seatsAt.north ?? (seatsAt.northwest ?? "") + (seatsAt.northeast ?? "")}</div>
+    ${seatsAt.west ?? ""}${seatsAt.east ?? ""}`;
+}
+
+function piles(game) {
+  const canDraw = game.phase === "turn" && game.seat === state.self && !targeting && game.deckCount > 0;
+  const tag = canDraw ? "button" : "div";
+  return `<div class="table-piles">
+    <${tag} class="pile draw-pile" ${canDraw ? 'type="button" data-action="draw" aria-label="Pesca una carta"' : ""}>
+      <span class="pile-anchor draw-stack" data-table-anchor="deck">${cardBack()}</span>
+      <strong>${canDraw ? "Pesca" : "Mazzo"}</strong><small>${amount(game.deckCount, "carta", "carte")}</small>
+    </${tag}>
+    <div class="pile">
+      <div class="pile-anchor discard-stack" data-table-anchor="discard">${game.topDiscard
+        ? cardFace(game.topDiscard, null, null, false, game.topDiscardArt)
+        : '<div class="empty-pile" aria-hidden="true"><span>◇</span></div>'}</div>
+      <strong>Scarti</strong><small>${game.topDiscard ? cards[game.topDiscard].name : "Vuoti"}</small>
+    </div>
+  </div>`;
 }
 
 function stage(title, caption, body = "", label = "", extra = "") {
@@ -211,14 +260,14 @@ function stageContent(game) {
       }
       return stage(ownTurn ? "Tocca a te" : `Tocca a ${active}`,
         ownTurn ? "Gioca una carta dalla tua mano, oppure pesca per terminare il turno." : `${active} sta giocando il suo turno.`,
-        ownTurn ? button("Pesca una carta", "draw", { type: "primary" }) : "",
+        "",
         `Turno ${game.turn} · ${turns}`);
     }
     case "reaction": {
       const { kind, target, counters, passed, remaining, expires } = game.pending;
       const title = cards[kind].special ? `Coppia di ${cards[kind].name}` : cards[kind].name;
       const pair = cards[kind].special
-        ? `<img class="pair-art" src="${artwork(kind, 0).file}" width="960" height="480"
+        ? `<img class="pair-art" data-table-anchor="pair" src="${artwork(kind, 0).file}" width="960" height="480"
             style="--tone:var(--${cards[kind].color})" alt="Illustrazione completa della coppia ${cards[kind].name}">`
         : "";
       const caption = target === null ? `Giocata di ${active}.` : `${active} ha scelto ${player(target)}.`;
@@ -248,7 +297,7 @@ function stageContent(game) {
     case "bomb": {
       return stage('<span class="accent">Bomba!</span>',
         ownTurn ? "Usa un Disinnesca bomba per restare in gioco." : `${active} ha pescato una bomba.`,
-        cardFace("bomb", null, null, false, game.drawnBombArt) +
+        `<div class="table-bomb" data-table-anchor="bomb">${cardFace("bomb", null, null, false, game.drawnBombArt)}</div>` +
         (ownTurn ? `<div class="actions">${button("Accetta l’eliminazione", "eliminate")}
           ${button("Disinnesca", "defuse", { type: "primary" })}</div>` : ""), "Bomba pescata");
     }
@@ -289,16 +338,15 @@ function privateArea(game) {
   if (game.forecast) {
     return `<section class="hand center-hand" aria-label="Prossime carte">
       <div class="hand-row">${game.forecast.map((kind, index) =>
-        `<div><div class="future-index">${index === 0 ? "In cima" : `Carta ${index + 1}`}</div>${cardFace(kind, null, null, false, game.forecastArt?.[index])}</div>`
+        `<div><div class="future-index">${index === 0 ? "In cima" : `Carta ${index + 1}`}</div><div data-forecast-card>${cardFace(kind, null, null, false, game.forecastArt?.[index])}</div></div>`
       ).join("")}</div>
       ${button("Torna alla mano", "hide-future", { type: "primary" })}
     </section>`;
   }
   if (game.phase === "won" || !game.players[state.self].alive) return "";
   const giving = game.phase === "favor" && game.choice === state.self;
-  return `<section class="hand" aria-labelledby="hand-title">
-    <h2 id="hand-title">${giving ? "Scegli la carta da dare" : "La tua mano"}</h2>
-    <p class="hand-subtitle">${amount(game.hand.length, "carta", "carte")}${giving ? " · Tocca una carta per darla." : ""}</p>
+  return `<section class="hand" aria-label="${giving ? "Scegli la carta da dare" : "La tua mano"}">
+    ${giving ? '<h2>Scegli la carta da dare</h2>' : ""}
     <div class="hand-row">${game.hand.map((kind, index) =>
       cardFace(kind, giving ? "give" : "select", index, selected === index, game.handArt?.[index])).join("")}</div>
     <div id="card-details" aria-live="polite">${giving ? "" : handDetail(game)}</div>
@@ -308,19 +356,22 @@ function privateArea(game) {
 function gameView(game) {
   return `<div class="game">
     <div class="room-meta"><span class="eyebrow">Stanza ${state.code}</span></div>
-    ${roster(game)}
-    <div class="table">
-      <div class="pile">
-        ${cardBack()}<strong>Mazzo</strong><small>${amount(game.deckCount, "carta", "carte")}</small>
+    <div class="table-shell" role="group" aria-label="Tavolo di ${game.players.length} giocatori">
+      <div class="table">
+        <div class="table-felt" aria-hidden="true"></div>
+        ${otherSeats(game)}
+        <div class="table-middle" aria-label="Mazzo e scarti">
+          <div class="table-center" aria-hidden="true" data-table-anchor="center"></div>
+          ${stageContent(game)}
+          ${piles(game)}
+        </div>
       </div>
-      ${stageContent(game)}
-      <div class="pile">
-        ${game.topDiscard ? cardFace(game.topDiscard, null, null, false, game.topDiscardArt) : '<div class="empty-pile" aria-hidden="true"><span>◇</span></div>'}
-        <strong>Scarti</strong><small>${game.topDiscard ? cards[game.topDiscard].name : "Vuoti"}</small>
+      <div class="table-bottom" data-table-seat="${state.self}" data-angle="0">
+        ${seatBadge(game, state.self)}
+        <div class="table-private" data-seat-anchor>${privateArea(game)}</div>
       </div>
+      <p class="log" role="status">${html(game.message)}</p>
     </div>
-    <p class="log" role="status">${html(game.message)}</p>
-    ${privateArea(game)}
   </div>`;
 }
 
@@ -330,7 +381,7 @@ function render(focus = false) {
   main.innerHTML = state ? (state.game ? gameView(state.game) : waitingRoom()) : lobby();
   const hand = main.querySelector(".hand-row");
   if (hand) hand.scrollLeft = handScroll;
-  if (focus && !rules.open) main.querySelector("#title")?.focus();
+  if (focus && !rules.open) main.querySelector("#title")?.focus({ preventScroll: Boolean(state?.game) });
 }
 
 function addRules() {
@@ -380,16 +431,25 @@ function accept(room, initial = false) {
   offset = room.now - Date.now();
   const prior = state?.game;
   const advance = prior?.step !== room.game?.step || prior?.match !== room.game?.match;
+  const keepTable = prior && room.game && state.code === room.code && prior.match === room.game.match;
+  const lastSequence = prior?.tableEvents?.at(-1)?.sequence ?? 0;
+  const changes = keepTable ? room.game.tableEvents?.filter(event => event.sequence > lastSequence) : [];
+  const choice = changes?.some(event => event.type === "play" && event.seat === room.self) && selected !== null
+    ? main.querySelector(`[data-action="select"][data-value="${selected}"]`)?.getBoundingClientRect() : null;
+  const chosen = choice?.width ? { x: choice.left + choice.width / 2, y: choice.top + choice.height / 2, angle: 0 } : null;
+  if (!keepTable) tableMotion?.clear();
   if (advance) {
     selected = null;
     targeting = false;
   }
   state = room;
   render(initial || advance);
+  if (changes?.length) tableMotion?.play(changes, { self: room.self, game: room.game, chosen });
 }
 
 function reset() {
   clearTimeout(timer);
+  tableMotion?.clear();
   remember(null);
   offline = false;
   mode = "create";

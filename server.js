@@ -16,6 +16,7 @@ const assets = new Map([
   ["/style.css", ["style.css", "text/css; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/cards.js", ["cards.js", "text/javascript; charset=utf-8"]],
+  ["/table-motion.js", ["table-motion.js", "text/javascript; charset=utf-8"]],
   ["/miccia-cover.jpg", ["miccia-cover.jpg", "image/jpeg"]],
   ...Object.keys(cards).flatMap(kind => {
     const art = artwork(kind, 0);

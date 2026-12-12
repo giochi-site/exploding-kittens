@@ -100,6 +100,41 @@ test("a chosen illustration follows its card through transfers, discards and def
   assert.equal(game.view(1).topDiscardArt, 5);
 });
 
+test("table events synchronize a draw and transfer without exposing the private cards", () => {
+  const game = fixture();
+  game.deck = ["future:4", "bomb"];
+  apply(game, 0, "draw");
+  assert.deepEqual(game.view(1).tableEvents, [{ sequence: 1, type: "draw", seat: 0 }]);
+  assert.ok(game.view(0).hand.includes("future"));
+  assert.equal(game.view(0).handArt.at(-1), 4);
+  assert.equal(game.view(1).players[0].hand, undefined);
+
+  game.players[1].hand = ["favor:3"];
+  apply(game, 1, "play", { index: 0, target: 2 });
+  game.resolve();
+  apply(game, 2, "give", { index: 0 });
+  assert.deepEqual(game.view(0).tableEvents.slice(1), [
+    { sequence: 2, type: "play", seat: 1, kind: "favor", art: [3] },
+    { sequence: 3, type: "favor", from: 1, to: 2 },
+    { sequence: 4, type: "transfer", from: 2, to: 1, reason: "favor" },
+  ]);
+});
+
+test("the public animation history survives serialized rooms and stays bounded", () => {
+  const original = JSON.parse(JSON.stringify(fixture()));
+  delete original.tableEvents;
+  const restored = Game.restore(original);
+  assert.deepEqual(restored.view(0).tableEvents, []);
+
+  for (let index = 0; index < 21; index++) restored.recordTableEvent("draw", { seat: index % 3 });
+  const replayed = Game.restore(JSON.parse(JSON.stringify(restored)));
+  replayed.recordTableEvent("bomb", { seat: 0, art: 2 });
+  const events = replayed.view(2).tableEvents;
+  assert.equal(events.length, 16);
+  assert.equal(events[0].sequence, 7);
+  assert.deepEqual(events.at(-1), { sequence: 22, type: "bomb", seat: 0, art: 2 });
+});
+
 test("No! cancels an attack and can itself be cancelled by another No!", () => {
   const cancelled = fixture();
   apply(cancelled, 0, "play", { index: 0 });
