@@ -261,6 +261,27 @@
       await Promise.all([glow(target, tones.gold, signal), particles(target, tones.coral, signal, { total: 8, spread: 41 })]);
     }
 
+    async function revealStolen(event, context, from, to, signal) {
+      const position = { x: window.innerWidth / 2, y: window.innerHeight * .42, angle: 0 };
+      await Promise.all([fly(null, from, position, signal), streak(from, position, tones.violet, signal)]);
+      const reveal = effectAt("table-motion-stolen", position, tones.violet, signal);
+      if (!reveal) return;
+      const text = document.createElement("span");
+      text.className = "table-motion-stolen-label";
+      text.textContent = context.self === event.from
+        ? `${context.game.players[event.to].name} ti ha rubato`
+        : "Hai rubato";
+      reveal.innerHTML = formatted(event.card);
+      reveal.prepend(text);
+      await temporary(reveal, [
+        { transform: `${centered} scale(.48)`, opacity: 0 },
+        { transform: `${centered} scale(1.04)`, opacity: 1, offset: .16 },
+        { transform: `${centered} scale(1)`, opacity: 1, offset: .85 },
+        { transform: `${centered} scale(.94)`, opacity: 0 },
+      ], { duration: 1850 }, signal);
+      await fly(event.card, position, to, signal, { endScale: context.self === event.to ? .92 : .49 });
+    }
+
     async function show(event, context, signal) {
       if (!usable(signal) || !board.querySelector(".table-shell")) return;
       const deck = anchor("deck");
@@ -314,6 +335,10 @@
           const own = event.to === context.self;
           const received = own ? board.querySelector('.hand-row [data-action="select"]:last-child') : null;
           const to = point(received) ?? seatPoint(event.to);
+          if (event.reason === "steal" && event.card) {
+            await revealStolen(event, context, from, to, signal);
+            break;
+          }
           const color = event.reason === "steal" ? tones.violet : tones.pink;
           await Promise.all([fly(null, from, to, signal, { endScale: own ? .9 : .49 }), streak(from, to, color, signal)]);
           if (received) await animate(received, [{ transform: "perspective(250px) rotateY(-79deg)" }, { transform: "rotateY(0)" }],

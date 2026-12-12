@@ -23,5 +23,7 @@ Con Node.js 22, entra nella cartella estratta e avvia `npm start`. Apri [Miccia 
 
 - Per riprendere la stessa mano dopo un’interruzione, aggiorna la scheda in cui stavi giocando.
 - Chi ha un **No!** in mano può passare o giocarlo entro 15 secondi se l’ultima carta è stata giocata da un altro giocatore. Ogni No! riapre il conto alla rovescia. La giocata si risolve subito quando nessuno può più reagire.
+- Un suono avvisa quando inizia il tuo turno. Un altro suona quando puoi reagire con **No!**. Puoi attivarli o disattivarli sopra il tavolo. Il browser può richiedere un clic sulla pagina per abilitare l’audio.
+- Quando una coppia ruba una carta coperta, chi la prende e chi la perde vedono la carta ingrandita e il suo nome nel resoconto della mossa.
 - **Attacco** chiude i tuoi turni rimanenti e ne assegna due al prossimo giocatore. **Salta** ne consuma uno solo.
 - Le stanze scadono dopo 12 ore dall’ultima modifica.

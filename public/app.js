@@ -19,6 +19,7 @@ const tableMotion = window.MicciaTableMotion?.create(main, {
   back: () => cardBack(),
   face: (kind, variant) => cardFace(kind, null, null, false, variant),
 });
+const sound = window.MicciaSound?.create();
 
 let code = sessionCodeFromUrl();
 let mode = code ? "join" : "create";
@@ -351,8 +352,17 @@ function privateArea(game) {
 }
 
 function gameView(game) {
+  const transfer = game.tableEvents?.at(-1);
+  const stolen = transfer?.card && cards[transfer.card.kind];
+  const log = stolen
+    ? transfer.from === state.self
+      ? `${player(transfer.to)} ti ha rubato «${stolen.name}».`
+      : `Hai rubato «${stolen.name}» a ${player(transfer.from)}.`
+    : html(game.message);
   return `<div class="game">
-    <div class="room-meta"><span class="eyebrow">Stanza ${state.code}</span></div>
+    <div class="room-meta"><span class="eyebrow">Stanza ${state.code}</span>
+      ${sound?.supported ? '<button class="button quiet sound-toggle" type="button" data-action="sound" aria-label="Suoni di gioco">Suoni <span aria-hidden="true"></span></button>' : ""}
+    </div>
     <div class="table-shell" role="group" aria-label="Tavolo di ${game.players.length} giocatori">
       <div class="table">
         <div class="table-felt" aria-hidden="true"></div>
@@ -367,9 +377,15 @@ function gameView(game) {
         ${seatBadge(game, state.self)}
         <div class="table-private" data-seat-anchor>${privateArea(game)}</div>
       </div>
-      <p class="log" role="status">${html(game.message)}</p>
+      <p class="log${stolen ? " transfer-log" : ""}" role="status">${log}</p>
     </div>
   </div>`;
+}
+
+function updateSoundControl(control) {
+  if (!control) return;
+  control.setAttribute("aria-pressed", String(sound.enabled));
+  control.lastElementChild.textContent = sound.enabled ? "attivi" : "disattivati";
 }
 
 function render(focus = false) {
@@ -378,6 +394,7 @@ function render(focus = false) {
   main.innerHTML = state ? (state.game ? gameView(state.game) : waitingRoom()) : lobby();
   const hand = main.querySelector(".hand-row");
   if (hand) hand.scrollLeft = handScroll;
+  updateSoundControl(main.querySelector('[data-action="sound"]'));
   if (focus && !rules.open) main.querySelector("#title")?.focus({ preventScroll: Boolean(state?.game) });
 }
 
@@ -441,12 +458,14 @@ function accept(room, initial = false) {
   }
   state = room;
   render(initial || advance);
+  sound?.update(room);
   if (changes?.length) tableMotion?.play(changes, { self: room.self, game: room.game, chosen });
 }
 
 function reset() {
   clearTimeout(timer);
   tableMotion?.clear();
+  sound?.update();
   remember(null);
   offline = false;
   mode = "create";
@@ -575,6 +594,11 @@ document.addEventListener("click", event => {
   const index = Number(value);
   if (action === "rules") {
     rules.showModal();
+    return;
+  }
+  if (action === "sound") {
+    sound.toggle();
+    updateSoundControl(control);
     return;
   }
   if (busy) return;

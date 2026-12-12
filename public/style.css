@@ -210,8 +210,10 @@ strong { font-weight: 750; }
 .waiting-list small { color: var(--muted); padding-right: 5px; }
 
 .game { padding-block: 22px 40px; }
-.room-meta { margin: -3px 0 12px; }
+.room-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 5px 12px; margin: -3px 0 12px; }
 .room-meta .eyebrow { color: var(--gold); }
+.room-meta .sound-toggle { min-height: 36px; gap: 4px; padding: 5px 9px; font-size: .85rem; }
+.sound-toggle[aria-pressed="true"] span { color: var(--violet); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .table-shell {
   --table-lime: #e6fc74;
@@ -412,6 +414,7 @@ button.draw-pile > strong { color: var(--table-lime); }
 .stage.winner { gap: 13px; }
 .stage.winner h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); color: var(--gold); }
 .log { padding: 8px 13px 10px; text-align: center; font-size: .84rem; color: var(--table-faint); overflow-wrap: anywhere; border-top: 1px solid #473758; background: #20172d; }
+.log.transfer-log { color: var(--ink); background: #332044; border-top-color: #9c68c6; font-weight: 700; }
 .table-bottom { position: relative; display: grid; justify-items: center; min-width: 0; padding: 0 9px 5px; }
 .table-private { width: 100%; min-width: 0; min-height: 13px; }
 .hand {
@@ -627,6 +630,30 @@ dialog::backdrop { background: #0a0c17be; backdrop-filter: blur(7px); }
   border-radius: 8px;
   background: #151121 var(--motion-art) center / cover no-repeat;
   box-shadow: 0 5px 18px #120c22c0;
+}
+.table-motion-stolen {
+  width: clamp(95px, min(30vw, 38svh), 156px);
+  aspect-ratio: 1 / 1.31;
+  border-radius: 9px;
+  box-shadow: 0 0 0 3px #d3baff, 0 0 30px #a76ce479, 0 14px 36px #100a1ce8;
+}
+.table-motion-stolen > .playing-card { padding: 7px; border-radius: 9px; }
+.table-motion-stolen .card-name { font-size: .92rem; }
+.table-motion-stolen-label {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(250px, 84vw);
+  padding: 5px 10px;
+  border: 1px solid #b68ad8;
+  border-radius: 7px;
+  background: #261b35;
+  color: var(--ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-weight: 700;
 }
 
 @media (max-width: 1000px) {

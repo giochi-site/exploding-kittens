@@ -230,13 +230,22 @@ test("forecast is private and ordered, favour transfers the chosen card and pair
   assert.equal(game.players[0].hand.at(-1), "skip");
   assert.deepEqual(game.players[1].hand, ["no", "defuse"]);
 
+  game.players[1].hand[1] = "defuse:4";
   apply(game, 0, "play", { index: 2, target: 1 });
   game.resolve();
   assert.equal(game.phase, "steal");
   assert.equal(game.view(0).players[1].hand, undefined);
+  assert.equal(game.view(0).tableEvents.at(-1).card, undefined);
   apply(game, 0, "steal", { index: 0 });
-  assert.equal(game.players[0].hand.at(-1), "defuse");
+  assert.equal(game.players[0].hand.at(-1), "defuse:4");
   assert.deepEqual(game.players[1].hand, ["no"]);
+
+  const saved = Game.restore(JSON.parse(JSON.stringify(game)));
+  const transfer = { sequence: 7, type: "transfer", from: 1, to: 0, reason: "steal" };
+  assert.deepEqual(saved.view(2).tableEvents.at(-1), transfer);
+  for (const seat of [0, 1]) {
+    assert.deepEqual(saved.view(seat).tableEvents.at(-1), { ...transfer, card: { kind: "defuse", art: 4 } });
+  }
 });
 
 test("shuffle changes order, defusing saves the player and the last survivor wins", () => {
