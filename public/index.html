@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111522">
+  <meta name="description" content="Miccia! è un gioco di carte online per 2–5 giocatori. Crea una stanza e invita i tuoi amici.">
+  <title>Miccia! — Gioco di carte</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="cards.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="site-header frame">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">✷</span><strong>MICCIA!</strong></div>
+    <nav aria-label="Menu">
+      <button id="leave" class="button quiet" type="button" data-action="leave" hidden>Esci dalla stanza</button>
+      <button class="button outline" type="button" data-action="rules"><span aria-hidden="true">▤</span> Regole</button>
+    </nav>
+  </header>
+
+  <main id="main" class="frame"></main>
+  <p id="notice" class="notice" role="status" hidden></p>
+  <noscript><p class="frame">Attiva JavaScript nel browser per giocare a Miccia!</p></noscript>
+
+  <dialog id="rules-dialog" aria-labelledby="rules-title">
+    <div class="dialog-header">
+      <h2 id="rules-title">Come si gioca</h2>
+      <form method="dialog"><button class="button outline close" aria-label="Chiudi le regole" autofocus>×</button></form>
+    </div>
+    <div class="rule-body">
+      <p class="rule-intro">Vince l’ultima persona rimasta in gioco.</p>
+      <h3>Preparazione</h3>
+      <p>Il sito distribuisce un Disinnesca bomba a testa, mescola i disinneschi rimasti con le altre carte e ne dà altre sette a ogni giocatore. Poi mette nel mazzo una bomba in meno rispetto al numero di giocatori, mescola e sceglie a caso chi inizia. Si procede nell’ordine dei nomi.</p>
+      <h3>Il tuo turno</h3>
+      <ol>
+        <li>Puoi giocare tutte le carte che vuoi, una alla volta, oppure pescare subito. Ognuno vede la propria mano sul suo dispositivo.</li>
+        <li>Quando hai finito, pesca una carta per chiudere il turno. Attacco e Salta ti fanno terminare senza pescare.</li>
+        <li>Se peschi una bomba, puoi disinnescarla. Se esplodi, esci dalla partita e la tua mano viene tolta dal gioco.</li>
+      </ol>
+      <h3>Il mazzo</h3>
+      <div id="rule-cards" class="rule-cards"></div>
+      <h3>Reazioni e turni extra</h3>
+      <p>Dopo una giocata hai 15 secondi per usare un No!, anche fuori turno. Ogni No! inverte l’effetto e riapre il conto alla rovescia. La giocata si risolve quando tutti passano o scade il tempo. Con un numero pari di No!, l’effetto si applica.</p>
+      <p>Salta consuma uno dei turni dovuti. Attacco, anche durante un turno extra, chiude tutti i tuoi turni rimanenti e ne assegna due alla persona successiva.</p>
+      <p>Con Favore, chi riceve la richiesta sceglie in privato quale carta dare. Con Prevedi il futuro, solo chi gioca la carta può vedere la cima del mazzo.</p>
+    </div>
+  </dialog>
+
+</body>
+</html>
