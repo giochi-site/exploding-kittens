@@ -5,6 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { handlerFor } = require("./api/room");
 const { memoryStore, redisStore } = require("./lib/store");
+const { cards, artwork } = require("./public/cards");
 
 const redisConfigured = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const store = redisConfigured ? redisStore() : memoryStore();
@@ -16,6 +17,10 @@ const assets = new Map([
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
   ["/cards.js", ["cards.js", "text/javascript; charset=utf-8"]],
   ["/miccia-cover.jpg", ["miccia-cover.jpg", "image/jpeg"]],
+  ...Object.keys(cards).flatMap(kind => {
+    const art = artwork(kind, 0);
+    return art ? [[`/${art.file}`, [art.file, "image/jpeg"]]] : [];
+  }),
 ]);
 
 const port = Number(process.env.PORT ?? 3000);

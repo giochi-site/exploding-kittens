@@ -2,7 +2,8 @@
 
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { Game } = require("../lib/game");
+const { Game, cardKind } = require("../lib/game");
+const { cards, artwork } = require("../public/cards");
 const { roomRequest } = require("../lib/room");
 const { memoryStore } = require("../lib/store");
 
@@ -22,17 +23,81 @@ function apply(game, seat, move, fields = {}) {
 test("the starting hands and deck conserve the expected cards for 2–5 players", () => {
   for (let count = 2; count <= 5; count++) {
     const game = new Game(Array.from({ length: count }, (_, seat) => `Giocatore ${seat}`));
-    const hands = game.players.flatMap(player => player.hand);
-    assert.ok(game.players.every(player => player.hand.length === 8 && player.hand[0] === "defuse"));
+    const hands = game.players.flatMap(player => player.hand.map(cardKind));
+    const deck = game.deck.map(cardKind);
+    assert.ok(game.players.every(player => player.hand.length === 8 && cardKind(player.hand[0]) === "defuse"));
     assert.equal(hands.includes("bomb"), false);
-    assert.equal(game.deck.filter(kind => kind === "bomb").length, count - 1);
-    const all = hands.concat(game.deck);
+    assert.equal(deck.filter(kind => kind === "bomb").length, count - 1);
+    const all = hands.concat(deck);
     assert.equal(all.filter(kind => kind === "defuse").length, 6);
     assert.equal(all.length, 49 + count - 1);
     for (const kind of ["moon", "comet", "planet", "star"]) {
       assert.equal(all.filter(card => card === kind).length, 4);
     }
   }
+});
+
+test("the full deck has 37 distinct illustrations outside the pair types", () => {
+  const game = new Game(["Ada", "Luca", "Mia", "Elia", "Nico"]);
+  const deck = game.players.flatMap(player => player.hand).concat(game.deck);
+  const illustrated = deck.filter(instance => !cards[cardKind(instance)].special);
+  assert.equal(illustrated.length, 37);
+  assert.equal(new Set(illustrated).size, 37);
+  const tiles = illustrated.map(instance => {
+    const [kind, index] = instance.split(":");
+    const { file, x, y } = artwork(kind, Number(index));
+    return `${file}:${x}:${y}`;
+  });
+  assert.equal(new Set(tiles).size, 37);
+});
+
+test("each pair type has two copies of each half of a single scene", () => {
+  const game = new Game(["Ada", "Luca", "Mia", "Elia", "Nico"]);
+  const deck = game.players.flatMap(player => player.hand).concat(game.deck);
+  for (const kind of ["moon", "comet", "planet", "star"]) {
+    const pairCards = deck.filter(instance => cardKind(instance) === kind);
+    const panels = pairCards.map(instance => artwork(kind, Number(instance.split(":")[1])));
+    assert.equal(new Set(pairCards).size, 4);
+    assert.equal(new Set(panels.map(panel => panel.file)).size, 1);
+    assert.deepEqual(panels.map(panel => panel.x).sort((a, b) => a - b), [0, 0, 100, 100]);
+    assert.ok(panels.every(panel => panel.size === "200% 100%"));
+  }
+});
+
+test("a pair prefers the complementary half but can still play two copies of the same half", () => {
+  const game = fixture();
+  game.players[0].hand = ["moon:0", "moon:2", "moon:3", "comet:1"];
+  apply(game, 0, "play", { index: 1, target: 1 });
+  assert.deepEqual(game.discard, ["moon:2", "moon:3"]);
+  assert.equal(game.view(1).pending.kind, "moon");
+  assert.deepEqual(game.players[0].hand, ["moon:0", "comet:1"]);
+
+  const matching = fixture();
+  matching.players[0].hand = ["moon:0", "moon:2"];
+  apply(matching, 0, "play", { index: 0, target: 1 });
+  assert.deepEqual(matching.discard, ["moon:0", "moon:2"]);
+  matching.resolve();
+  assert.equal(matching.phase, "steal");
+});
+
+test("a chosen illustration follows its card through transfers, discards and defusing", () => {
+  const game = fixture();
+  game.players[0].hand = ["favor:3", "defuse:5"];
+  game.players[1].hand = ["skip:1", "skip:3"];
+
+  apply(game, 0, "play", { index: 0, target: 1 });
+  assert.equal(game.view(1).topDiscardArt, 3);
+  game.resolve();
+  apply(game, 1, "give", { index: 1 });
+  assert.deepEqual(game.view(0).handArt, [5, 3]);
+  assert.deepEqual(game.view(1).handArt, [1]);
+
+  game.deck.unshift("bomb:2");
+  apply(game, 0, "draw");
+  assert.equal(game.view(1).drawnBombArt, 2);
+  apply(game, 0, "defuse");
+  assert.equal(game.deck[0], "bomb:2");
+  assert.equal(game.view(1).topDiscardArt, 5);
 });
 
 test("No! cancels an attack and can itself be cancelled by another No!", () => {
@@ -66,6 +131,7 @@ test("forecast is private and ordered, favour transfers the chosen card and pair
   game.resolve();
   assert.deepEqual(game.view(0).forecast, ["bomb", "star", "favor"]);
   assert.equal(game.view(1).forecast, undefined);
+  assert.equal(game.view(1).forecastArt, undefined);
   assert.equal(game.view(0).deck, undefined);
   apply(game, 0, "hide-future");
   assert.deepEqual(game.deck, ["bomb", "star", "favor", "bomb"]);

@@ -2,6 +2,8 @@
 
 Gioco di carte online per 2–5 persone. L’host crea una stanza, condivide il codice o il link e avvia la partita quando ci sono tutti. Ogni giocatore usa il proprio dispositivo e vede soltanto la propria mano.
 
+Il mazzo comprende 37 illustrazioni originali per le carte azione, le bombe e i disinneschi. Forbici, Rimbalzo, Rocchetto e Scoppio hanno due copie della metà sinistra e due della metà destra. Quando giochi due carte con lo stesso nome, sul tavolo appare l’illustrazione completa.
+
 ## Pubblicazione su GitHub e Vercel
 
 1. **GitHub.** Estrai lo ZIP e carica il contenuto in un nuovo repository. Metti `vercel.json`, `package.json` e le cartelle `api`, `lib` e `public` nella radice del repository.

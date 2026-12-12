@@ -1,6 +1,6 @@
 "use strict";
 
-const { cards, specialText } = window.Miccia;
+const { cards, specialText, artwork } = window.Miccia;
 const main = document.querySelector("#main");
 const rules = document.querySelector("#rules-dialog");
 const notice = document.querySelector("#notice");
@@ -78,16 +78,18 @@ function player(seat) {
   return html(state.members[seat]);
 }
 
-function cardFace(kind, action, value, pressed = false) {
+function cardFace(kind, action, value, pressed = false, variant) {
   const card = cards[kind];
+  const art = artwork(kind, variant);
   const tag = action ? "button" : "div";
   const attrs = action
     ? `type="button" data-action="${action}" data-value="${value}" aria-label="${card.name}"`
     : "";
   const toggle = action === "select" ? `aria-pressed="${pressed}"` : "";
-  return `<${tag} class="playing-card ${card.color}" ${attrs} ${toggle}>
+  return `<${tag} class="playing-card ${card.color}${art ? " illustrated" : ""}" ${attrs} ${toggle}>
     <span class="card-corner" aria-hidden="true">${card.mark}</span>
-    <span class="card-mark" aria-hidden="true">${card.mark}</span>
+    ${art ? `<span class="card-art" aria-hidden="true" style="--art:url('${art.file}');--art-x:${art.x}%;--art-y:${art.y}%;--art-size:${art.size}"></span>`
+      : `<span class="card-mark" aria-hidden="true">${card.mark}</span>`}
     <span class="card-name">${card.name}</span>
   </${tag}>`;
 }
@@ -215,6 +217,10 @@ function stageContent(game) {
     case "reaction": {
       const { kind, target, counters, passed, remaining, expires } = game.pending;
       const title = cards[kind].special ? `Coppia di ${cards[kind].name}` : cards[kind].name;
+      const pair = cards[kind].special
+        ? `<img class="pair-art" src="${artwork(kind, 0).file}" width="960" height="480"
+            style="--tone:var(--${cards[kind].color})" alt="Illustrazione completa della coppia ${cards[kind].name}">`
+        : "";
       const caption = target === null ? `Giocata di ${active}.` : `${active} ha scelto ${player(target)}.`;
       const reactions = alive && !passed
         ? `<div class="actions">
@@ -224,7 +230,7 @@ function stageContent(game) {
       const seconds = Math.max(0, Math.ceil((expires - Date.now() - offset) / 1000));
       const status = counters ? `${counters} No! · Effetto ${counters % 2 ? "annullato" : "riattivato"}` : "In attesa di reazioni";
       return stage(title, caption,
-        `<div class="reaction-info"><span class="reaction-state">${status}</span>
+        `${pair}<div class="reaction-info"><span class="reaction-state">${status}</span>
           <strong data-countdown="${expires}" role="timer" aria-label="Secondi rimanenti">${seconds} s</strong></div>
           <p class="reaction-remaining">${amount(remaining, "giocatore può ancora reagire", "giocatori possono ancora reagire")}.</p>${reactions}`,
         "Reazioni aperte");
@@ -242,8 +248,9 @@ function stageContent(game) {
     case "bomb": {
       return stage('<span class="accent">Bomba!</span>',
         ownTurn ? "Usa un Disinnesca bomba per restare in gioco." : `${active} ha pescato una bomba.`,
-        ownTurn ? `<div class="actions">${button("Accetta l’eliminazione", "eliminate")}
-          ${button("Disinnesca", "defuse", { type: "primary" })}</div>` : "", "Bomba pescata");
+        cardFace("bomb", null, null, false, game.drawnBombArt) +
+        (ownTurn ? `<div class="actions">${button("Accetta l’eliminazione", "eliminate")}
+          ${button("Disinnesca", "defuse", { type: "primary" })}</div>` : ""), "Bomba pescata");
     }
     case "won":
       return stage(game.winner === state.self ? "Hai vinto!" : `${player(game.winner)} vince!`,
@@ -282,7 +289,7 @@ function privateArea(game) {
   if (game.forecast) {
     return `<section class="hand center-hand" aria-label="Prossime carte">
       <div class="hand-row">${game.forecast.map((kind, index) =>
-        `<div><div class="future-index">${index === 0 ? "In cima" : `Carta ${index + 1}`}</div>${cardFace(kind)}</div>`
+        `<div><div class="future-index">${index === 0 ? "In cima" : `Carta ${index + 1}`}</div>${cardFace(kind, null, null, false, game.forecastArt?.[index])}</div>`
       ).join("")}</div>
       ${button("Torna alla mano", "hide-future", { type: "primary" })}
     </section>`;
@@ -293,7 +300,7 @@ function privateArea(game) {
     <h2 id="hand-title">${giving ? "Scegli la carta da dare" : "La tua mano"}</h2>
     <p class="hand-subtitle">${amount(game.hand.length, "carta", "carte")}${giving ? " · Tocca una carta per darla." : ""}</p>
     <div class="hand-row">${game.hand.map((kind, index) =>
-      cardFace(kind, giving ? "give" : "select", index, selected === index)).join("")}</div>
+      cardFace(kind, giving ? "give" : "select", index, selected === index, game.handArt?.[index])).join("")}</div>
     <div id="card-details" aria-live="polite">${giving ? "" : handDetail(game)}</div>
   </section>`;
 }
@@ -308,7 +315,7 @@ function gameView(game) {
       </div>
       ${stageContent(game)}
       <div class="pile">
-        ${game.topDiscard ? cardFace(game.topDiscard) : '<div class="empty-pile" aria-hidden="true"><span>◇</span></div>'}
+        ${game.topDiscard ? cardFace(game.topDiscard, null, null, false, game.topDiscardArt) : '<div class="empty-pile" aria-hidden="true"><span>◇</span></div>'}
         <strong>Scarti</strong><small>${game.topDiscard ? cards[game.topDiscard].name : "Vuoti"}</small>
       </div>
     </div>
@@ -328,6 +335,9 @@ function render(focus = false) {
 
 function addRules() {
   const rows = Object.entries(cards).filter(([, card]) => !card.special);
+  const pairNames = new Intl.ListFormat("it").format(
+    Object.values(cards).filter(card => card.special).map(card => card.name)
+  );
   document.querySelector("#rule-cards").innerHTML =
     rows.map(([kind, card]) =>
       `<div class="rule-card">
@@ -337,7 +347,7 @@ function addRules() {
       </div>`
     ).join("") + `<div class="rule-card">
       <span class="avatar" style="--tone:var(--violet)" aria-hidden="true">✧</span>
-      <div><strong>Carte speciali</strong><p>Luna, Cometa, Pianeta e Stella. ${specialText}</p></div>
+      <div><strong>Carte speciali</strong><p>${pairNames}. ${specialText} Quando giochi una coppia, il tavolo mostra l’illustrazione completa.</p></div>
       <small>4 × 4</small>
     </div>`;
 }
