@@ -98,7 +98,7 @@ function cardFace(kind, action, value, pressed = false, variant) {
     ? `type="button" data-action="${action}" data-value="${value}" aria-label="${card.name}"`
     : "";
   const toggle = action === "select" ? `aria-pressed="${pressed}"` : "";
-  return `<${tag} class="playing-card ${card.color}${art ? " illustrated" : ""}" ${attrs} ${toggle}>
+  return `<${tag} class="playing-card ${card.color}${art ? " illustrated" : ""}" data-kind="${kind}" ${attrs} ${toggle}>
     <span class="card-corner" aria-hidden="true">${card.mark}</span>
     ${art ? `<span class="card-art" aria-hidden="true" style="--art:url('${art.file}');--art-x:${art.x}%;--art-y:${art.y}%;--art-size:${art.size}"></span>`
       : `<span class="card-mark" aria-hidden="true">${card.mark}</span>`}

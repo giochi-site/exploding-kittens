@@ -443,7 +443,7 @@ button.draw-pile > strong { color: var(--table-lime); }
   align-items: center;
   justify-content: space-between;
   border-radius: 9px;
-  border: 2px solid var(--tone);
+  border: 2px solid var(--card-edge, var(--tone));
   background: linear-gradient(157deg, color-mix(in srgb, var(--tone) 12%, #20243a), #181d30);
   color: var(--ink);
   font-weight: 750;
@@ -455,6 +455,8 @@ button.draw-pile > strong { color: var(--table-lime); }
 .playing-card.blue { --tone: var(--blue); }
 .playing-card.violet { --tone: var(--violet); }
 .playing-card.pink { --tone: var(--pink); }
+.playing-card[data-kind="star"] { --card-edge: #fa78f6; }
+.playing-card[data-kind="shuffle"] { --card-edge: #c5ff57; }
 .playing-card::before {
   content: "";
   position: absolute;
@@ -467,7 +469,9 @@ button.draw-pile > strong { color: var(--table-lime); }
 button.playing-card { transition: transform .16s, box-shadow .16s; }
 button.playing-card:hover, button.playing-card[aria-pressed="true"] {
   transform: translateY(-4px);
-  box-shadow: 0 0 0 2px var(--ink), 0 7px 0 #0b0e1a;
+  box-shadow: 0 0 0 2px var(--card-edge, var(--ink)),
+    0 7px 0 #0b0e1a,
+    0 0 13px color-mix(in srgb, var(--card-edge, transparent) 55%, transparent);
 }
 .card-corner { align-self: flex-start; font-size: .72rem; color: var(--tone); line-height: 1; }
 .card-mark { display: grid; place-items: center; font-size: 2.6rem; line-height: .96; color: var(--tone); }
