@@ -401,7 +401,6 @@ button.draw-pile > strong { color: var(--table-lime); }
 .stage .reaction-state { color: var(--gold); }
 .reaction-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px 10px; }
 .reaction-info strong { background: var(--field); border-radius: 5px; padding: 3px 8px; font-variant-numeric: tabular-nums; min-width: 3.2em; }
-.stage .reaction-remaining { font-size: .9rem; }
 .pair-art {
   display: block;
   width: min(100%, 256px);

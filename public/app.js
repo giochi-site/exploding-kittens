@@ -245,7 +245,6 @@ function targets(game) {
 function stageContent(game) {
   const active = player(game.seat);
   const ownTurn = game.seat === state.self;
-  const alive = game.players[state.self].alive;
   const turns = amount(game.turns, "turno da fare", "turni da fare");
   switch (game.phase) {
     case "turn": {
@@ -264,25 +263,23 @@ function stageContent(game) {
         `Turno ${game.turn} · ${turns}`);
     }
     case "reaction": {
-      const { kind, target, counters, passed, remaining, expires } = game.pending;
+      const { kind, target, counters, canReact, expires } = game.pending;
       const title = cards[kind].special ? `Coppia di ${cards[kind].name}` : cards[kind].name;
       const pair = cards[kind].special
         ? `<img class="pair-art" data-table-anchor="pair" src="${artwork(kind, 0).file}" width="960" height="480"
             style="--tone:var(--${cards[kind].color})" alt="Illustrazione completa della coppia ${cards[kind].name}">`
         : "";
       const caption = target === null ? `Giocata di ${active}.` : `${active} ha scelto ${player(target)}.`;
-      const reactions = alive && !passed
-        ? `<div class="actions">
-            ${button("Passa", "pass")}
-            ${game.hand.includes("no") ? button("Gioca No!", "counter", { type: "primary" }) : ""}
-          </div>` : "";
+      const effect = counters ? `${counters} No! · Effetto ${counters % 2 ? "annullato" : "riattivato"}` : "";
+      if (!canReact) {
+        return stage(title, caption, `${pair}${effect ? `<p class="reaction-state">${effect}</p>` : ""}`, "Carta giocata");
+      }
       const seconds = Math.max(0, Math.ceil((expires - Date.now() - offset) / 1000));
-      const status = counters ? `${counters} No! · Effetto ${counters % 2 ? "annullato" : "riattivato"}` : "In attesa di reazioni";
       return stage(title, caption,
-        `${pair}<div class="reaction-info"><span class="reaction-state">${status}</span>
+        `${pair}<div class="reaction-info"><span class="reaction-state">${effect || "Puoi giocare No!"}</span>
           <strong data-countdown="${expires}" role="timer" aria-label="Secondi rimanenti">${seconds} s</strong></div>
-          <p class="reaction-remaining">${amount(remaining, "giocatore può ancora reagire", "giocatori possono ancora reagire")}.</p>${reactions}`,
-        "Reazioni aperte");
+          <div class="actions">${button("Passa", "pass")}${button("Gioca No!", "counter", { type: "primary" })}</div>`,
+        "Reagisci alla giocata");
     }
     case "favor":
       return stage(game.choice === state.self ? "Scegli una carta da dare" : "Favore",

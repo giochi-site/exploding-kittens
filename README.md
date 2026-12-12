@@ -22,6 +22,6 @@ Con Node.js 22, entra nella cartella estratta e avvia `npm start`. Apri [Miccia 
 ## Come funzionano le stanze
 
 - Per riprendere la stessa mano dopo un’interruzione, aggiorna la scheda in cui stavi giocando.
-- Ogni **No!** ha una finestra di 15 secondi e riapre il conto alla rovescia. La giocata si risolve anche prima se tutti passano.
+- Chi ha un **No!** in mano può passare o giocarlo entro 15 secondi se l’ultima carta è stata giocata da un altro giocatore. Ogni No! riapre il conto alla rovescia. La giocata si risolve subito quando nessuno può più reagire.
 - **Attacco** chiude i tuoi turni rimanenti e ne assegna due al prossimo giocatore. **Salta** ne consuma uno solo.
 - Le stanze scadono dopo 12 ore dall’ultima modifica.

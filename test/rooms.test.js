@@ -87,7 +87,7 @@ test("a chosen illustration follows its card through transfers, discards and def
 
   apply(game, 0, "play", { index: 0, target: 1 });
   assert.equal(game.view(1).topDiscardArt, 3);
-  game.resolve();
+  assert.equal(game.phase, "favor");
   apply(game, 1, "give", { index: 1 });
   assert.deepEqual(game.view(0).handArt, [5, 3]);
   assert.deepEqual(game.view(1).handArt, [1]);
@@ -111,7 +111,7 @@ test("table events synchronize a draw and transfer without exposing the private 
 
   game.players[1].hand = ["favor:3"];
   apply(game, 1, "play", { index: 0, target: 2 });
-  game.resolve();
+  apply(game, 0, "pass");
   apply(game, 2, "give", { index: 0 });
   assert.deepEqual(game.view(0).tableEvents.slice(1), [
     { sequence: 2, type: "play", seat: 1, kind: "favor", art: [3] },
@@ -140,24 +140,76 @@ test("No! cancels an attack and can itself be cancelled by another No!", () => {
   apply(cancelled, 0, "play", { index: 0 });
   apply(cancelled, 1, "counter");
   assert.equal(cancelled.pending.counters, 1);
+  assert.equal(cancelled.view(1).pending.canReact, false);
   apply(cancelled, 0, "pass");
-  apply(cancelled, 1, "pass");
-  apply(cancelled, 2, "pass");
   assert.equal(cancelled.phase, "turn");
   assert.equal(cancelled.seat, 0);
   assert.equal(cancelled.turns, 1);
 
-  const restored = fixture();
-  apply(restored, 0, "play", { index: 0 });
-  apply(restored, 1, "counter");
+  const game = fixture();
+  game.players[1].hand.push("no:1");
+  game.players[2].hand.push("no:2");
+  apply(game, 0, "play", { index: 0 });
+  apply(game, 2, "pass");
+  apply(game, 1, "counter");
+  assert.equal(game.view(1).pending.canReact, false);
+  assert.equal(game.apply(1, { move: "counter" }, Date.now()), false);
+
+  const saved = JSON.parse(JSON.stringify(game));
+  delete saved.pending.counterSeat;
+  const restored = Game.restore(saved);
+  assert.equal(restored.view(1).pending.canReact, false);
+  assert.equal(restored.view(0).pending.canReact, true);
+  assert.equal(restored.view(2).pending.canReact, true);
   apply(restored, 0, "counter");
-  restored.resolve();
+  assert.equal(restored.view(1).pending.canReact, true);
+  apply(restored, 1, "pass");
+  apply(restored, 2, "pass");
   assert.equal(restored.seat, 1);
   assert.equal(restored.turns, 2);
   apply(restored, 1, "play", { index: 0 });
-  restored.resolve();
+  apply(restored, 2, "pass");
   assert.equal(restored.seat, 1);
   assert.equal(restored.turns, 1);
+});
+
+test("only other players holding No! can respond, and the last eligible pass settles the card", () => {
+  const game = fixture();
+  apply(game, 0, "play", { index: 0 });
+
+  const author = game.view(0).pending;
+  assert.equal(author.canReact, false);
+  assert.equal(author.expires, undefined);
+  assert.equal(game.apply(0, { move: "pass" }, Date.now()), false);
+  assert.equal(game.apply(0, { move: "counter" }, Date.now()), false);
+
+  const guest = game.view(2).pending;
+  assert.equal(guest.canReact, false);
+  assert.equal(guest.expires, undefined);
+  assert.equal("remaining" in guest, false);
+  assert.equal(game.apply(2, { move: "pass" }, Date.now()), false);
+  assert.equal(game.apply(2, { move: "counter" }, Date.now()), false);
+
+  const eligible = game.view(1).pending;
+  assert.equal(eligible.canReact, true);
+  assert.ok(Number.isFinite(eligible.expires));
+  apply(game, 1, "pass");
+  assert.equal(game.pending, null);
+  assert.equal(game.phase, "turn");
+  assert.equal(game.seat, 1);
+  assert.equal(game.turns, 2);
+});
+
+test("if only the author holds No!, the action resolves immediately", () => {
+  const game = fixture();
+  game.players[0].hand = ["skip", "no"];
+  game.players[1].hand = ["defuse"];
+  apply(game, 0, "play", { index: 0 });
+  assert.equal(game.pending, null);
+  assert.equal(game.phase, "turn");
+  assert.equal(game.seat, 1);
+  assert.deepEqual(game.view(0).hand, ["no"]);
+  assert.deepEqual(game.tableEvents.map(event => event.type), ["play", "skip"]);
 });
 
 test("forecast is private and ordered, favour transfers the chosen card and pairs transfer a hidden position", () => {
@@ -247,8 +299,10 @@ test("an expired reaction resolves once, even with simultaneous sync requests", 
   const room = JSON.parse(original);
   const game = new Game(["Ada", "Luca"], () => 0);
   game.player.hand = ["attack"];
+  game.players[1].hand = ["no"];
   game.match = room.version + 1;
   game.play(0, null, Date.now() - 30000);
+  assert.equal(game.phase, "reaction");
   room.game = game;
   assert.equal(await store.write(code, original, JSON.stringify(room)), true);
 
