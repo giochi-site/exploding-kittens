@@ -37,6 +37,23 @@ test("the starting hands and deck conserve the expected cards for 2–5 players"
   }
 });
 
+test("any seat can start and turns advance clockwise from the selected seat", () => {
+  for (let count = 2; count <= 5; count++) {
+    const names = Array.from({ length: count }, (_, seat) => `Giocatore ${seat}`);
+    for (let first = 0; first < count; first++) {
+      const game = new Game(names, limit => first % limit);
+      game.deck = Array(count).fill("skip");
+
+      for (let offset = 0; offset < count; offset++) {
+        const seat = (first + offset) % count;
+        assert.equal(game.seat, seat);
+        apply(game, seat, "draw");
+      }
+      assert.equal(game.seat, first);
+    }
+  }
+});
+
 test("the full deck has 37 distinct illustrations outside the pair types", () => {
   const game = new Game(["Ada", "Luca", "Mia", "Elia", "Nico"]);
   const deck = game.players.flatMap(player => player.hand).concat(game.deck);
